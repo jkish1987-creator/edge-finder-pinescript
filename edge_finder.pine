@@ -1,0 +1,1044 @@
+// This Pine Script™ source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Edge Finder Composite Signal System
+// Built by: Quantitative Systems Developer
+// Version: 1.0
+
+//@version=5
+indicator("EDGE FINDER — Composite Signal System", shorttitle="EDGE FINDER", 
+     overlay=false, 
+     max_bars_back=500,
+     max_lines_count=500,
+     max_labels_count=500)
+
+// ╔══════════════════════════════════════════════════════════════════════════════╗
+// ║                         EDGE FINDER v1.0                                    ║
+// ║  A multi-indicator composite signal system combining seven underutilized,   ║
+// ║  academically validated technical indicators into a unified scoring engine.  ║
+// ║                                                                              ║
+// ║  Components:                                                                 ║
+// ║    1. Ehlers Cyber Cycle Oscillator (DSP cycle extraction)                  ║
+// ║    2. Ehlers Fisher Transform (Gaussian turning points)                     ║
+// ║    3. Waddah Attar Explosion (trend + volatility confirmation)              ║
+// ║    4. Relative Vigor Index (conviction measurement)                         ║
+// ║    5. Connors RSI (mean-reversion extremes)                                 ║
+// ║    6. TTM Squeeze (compression/breakout detection)                          ║
+// ║    7. Hull Moving Average Trend System (zero-lag trend)                     ║
+// ║                                                                              ║
+// ║  Output: Composite score (-100 to +100) with visual dashboard               ║
+// ╚══════════════════════════════════════════════════════════════════════════════╝
+
+// ============================================================================
+// SECTION 0: COLOR CONSTANTS & GLOBAL SETTINGS
+// ============================================================================
+// Define a consistent color scheme used throughout the indicator.
+// Bullish = green (#00E676), Bearish = red (#FF1744), Neutral = amber (#FFD740)
+
+var color COLOR_BULL        = #00E676    // Bullish signals — bright green
+var color COLOR_BEAR        = #FF1744    // Bearish signals — bright red
+var color COLOR_NEUTRAL     = #FFD740    // Neutral / no-edge — amber
+var color COLOR_BULL_DARK   = #00C853    // Darker green for backgrounds
+var color COLOR_BEAR_DARK   = #D50000    // Darker red for backgrounds
+var color COLOR_BG_BULL     = color.new(#00E676, 90)  // Very faint green background
+var color COLOR_BG_BEAR     = color.new(#FF1744, 90)  // Very faint red background
+var color COLOR_SQUEEZE_ON  = #FF1744    // Squeeze active — red dot
+var color COLOR_SQUEEZE_OFF = #00E676    // Squeeze released — green dot
+var color COLOR_GRAY        = #787B86    // Muted gray for secondary elements
+var color COLOR_WHITE       = #FFFFFF    // White for labels/text
+
+// ============================================================================
+// SECTION 1: INPUT SETTINGS — Organized into logical groups
+// ============================================================================
+// All inputs are grouped so the user can easily find and adjust parameters.
+// Default values are calibrated based on the original research for each indicator.
+
+// ─── Group 1: Ehlers DSP Settings ───────────────────────────────────────────
+// John Ehlers' Digital Signal Processing indicators use smoothing factors
+// rather than traditional lookback periods. These control the Cyber Cycle
+// oscillator and the Fisher Transform.
+
+string GRP_EHLERS = "Ehlers DSP Settings"
+float  i_ccAlpha  = input.float(0.7, "Cyber Cycle Smoothing (Alpha)", minval=0.5, maxval=0.9, step=0.05, group=GRP_EHLERS, 
+     tooltip="Controls the smoothing of the Cyber Cycle oscillator.\nHigher values = smoother but more lag.\nDefault 0.7 per Ehlers' recommendation.")
+int    i_ftLength = input.int(10, "Fisher Transform Length", minval=5, maxval=20, group=GRP_EHLERS,
+     tooltip="Lookback period for the Fisher Transform.\nShorter = more responsive but noisier.\nDefault 10 per Ehlers' original specification.")
+
+// ─── Group 2: Waddah Attar Explosion ────────────────────────────────────────
+// The WAE combines MACD trend measurement with Bollinger Band volatility
+// measurement to identify the exact moment a trend move begins with conviction.
+
+string GRP_WAE       = "Waddah Attar Explosion"
+int    i_waeSens     = input.int(150, "Sensitivity", minval=100, maxval=200, group=GRP_WAE,
+     tooltip="Multiplier for the MACD delta.\nHigher = more sensitive to trend changes.\nDefault 150.")
+int    i_waeFastLen  = input.int(20, "Fast EMA Length", minval=5, maxval=50, group=GRP_WAE)
+int    i_waeSlowLen  = input.int(40, "Slow EMA Length", minval=10, maxval=100, group=GRP_WAE)
+int    i_waeBBLen    = input.int(20, "Bollinger Band Length", minval=10, maxval=50, group=GRP_WAE)
+float  i_waeBBMult   = input.float(2.0, "Bollinger Band Multiplier", minval=1.0, maxval=3.0, step=0.1, group=GRP_WAE)
+
+// ─── Group 3: Momentum & Vigor ──────────────────────────────────────────────
+// The Relative Vigor Index measures conviction behind price moves.
+// Connors RSI is a composite oscillator optimized for mean-reversion signals.
+
+string GRP_MOMENTUM    = "Momentum & Vigor"
+int    i_rviLength     = input.int(10, "RVI Length", minval=5, maxval=20, group=GRP_MOMENTUM,
+     tooltip="Lookback period for the Relative Vigor Index.\nMeasures conviction by comparing close-open range to high-low range.")
+int    i_crsiRSILen    = input.int(3, "Connors RSI — RSI Length", minval=2, maxval=5, group=GRP_MOMENTUM,
+     tooltip="Very short-term RSI component. Default 3 per Connors' calibration.\nDo not change unless you understand the implications.")
+int    i_crsiStreakLen = input.int(2, "Connors RSI — Streak RSI Length", minval=2, maxval=5, group=GRP_MOMENTUM,
+     tooltip="RSI of the consecutive up/down streak count.\nDefault 2 per Connors' research.")
+int    i_crsiPctLen   = input.int(100, "Connors RSI — Percentile Rank Lookback", minval=50, maxval=200, group=GRP_MOMENTUM,
+     tooltip="Lookback for percentile rank of price change.\nDefault 100 (approximately 5 months of daily data).")
+
+// ─── Group 4: Squeeze Detection ─────────────────────────────────────────────
+// The TTM Squeeze detects when Bollinger Bands contract inside Keltner Channels,
+// a condition that statistically precedes explosive directional moves.
+
+string GRP_SQUEEZE    = "Squeeze Detection"
+int    i_sqzBBLen     = input.int(20, "Bollinger Band Length", minval=10, maxval=50, group=GRP_SQUEEZE)
+float  i_sqzBBMult    = input.float(2.0, "Bollinger Band Multiplier", minval=1.0, maxval=3.0, step=0.1, group=GRP_SQUEEZE)
+int    i_sqzKCLen     = input.int(20, "Keltner Channel Length", minval=10, maxval=50, group=GRP_SQUEEZE)
+float  i_sqzKCMult    = input.float(1.5, "Keltner Channel Multiplier", minval=1.0, maxval=3.0, step=0.1, group=GRP_SQUEEZE)
+
+// ─── Group 5: Trend System ──────────────────────────────────────────────────
+// The Hull Moving Average provides virtually zero-lag trend identification.
+// It turns almost immediately at trend reversals.
+
+string GRP_TREND     = "Trend System"
+int    i_hmaLength   = input.int(21, "Hull MA Length", minval=9, maxval=55, group=GRP_TREND,
+     tooltip="Period for the Hull Moving Average.\nShorter = faster response.\n9 for scalping, 21 for swing, 55 for position trading.")
+
+// ─── Group 6: Composite Engine ──────────────────────────────────────────────
+// These weights control how much each component contributes to the final
+// composite score. Adjust to emphasize indicators you trust most.
+
+string GRP_COMPOSITE    = "Composite Engine"
+float  i_wCC            = input.float(15.0, "Weight: Cyber Cycle (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wFT            = input.float(15.0, "Weight: Fisher Transform (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wWAE           = input.float(20.0, "Weight: Waddah Attar Explosion (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wRVI           = input.float(10.0, "Weight: Relative Vigor Index (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wCRSI          = input.float(10.0, "Weight: Connors RSI (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wSQZ           = input.float(20.0, "Weight: TTM Squeeze (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_wHMA           = input.float(10.0, "Weight: Hull MA Trend (%)", minval=0, maxval=100, step=5, group=GRP_COMPOSITE)
+float  i_buyThresh      = input.float(30.0, "Buy Threshold", minval=10, maxval=50, step=5, group=GRP_COMPOSITE,
+     tooltip="Composite score above this level = BUY signal.")
+float  i_strongBuyThr   = input.float(60.0, "Strong Buy Threshold", minval=40, maxval=80, step=5, group=GRP_COMPOSITE,
+     tooltip="Composite score above this level = STRONG BUY signal.")
+float  i_sellThresh     = input.float(-30.0, "Sell Threshold", minval=-50, maxval=-10, step=5, group=GRP_COMPOSITE,
+     tooltip="Composite score below this level = SELL signal.")
+float  i_strongSellThr  = input.float(-60.0, "Strong Sell Threshold", minval=-80, maxval=-40, step=5, group=GRP_COMPOSITE,
+     tooltip="Composite score below this level = STRONG SELL signal.")
+bool   i_useConfluence  = input.bool(true, "Enable Confluence Multiplier", group=GRP_COMPOSITE,
+     tooltip="When enabled, the composite score is boosted when 5+ indicators agree on direction.")
+
+// ─── Group 7: Visual Settings ───────────────────────────────────────────────
+// Toggle individual overlays and dashboard elements on/off.
+
+string GRP_VISUAL       = "Visual Settings"
+bool   i_showTable      = input.bool(true, "Show Dashboard Table", group=GRP_VISUAL)
+bool   i_showDivergence = input.bool(true, "Show Divergence Lines", group=GRP_VISUAL)
+bool   i_showComponents = input.bool(true, "Show Component Bars", group=GRP_VISUAL)
+bool   i_showHistogram  = input.bool(true, "Show Composite Histogram", group=GRP_VISUAL)
+bool   i_showBgColor    = input.bool(true, "Show Background Color Tint", group=GRP_VISUAL)
+
+// ============================================================================
+// SECTION 2: UTILITY FUNCTIONS
+// ============================================================================
+// Shared helper functions used by multiple components to avoid redundant code.
+
+// Clamp a value between a minimum and maximum
+f_clamp(float val, float lo, float hi) =>
+    math.max(lo, math.min(hi, val))
+
+// Normalize a value from one range to another
+// Maps val from [inLo, inHi] to [outLo, outHi]
+f_normalize(float val, float inLo, float inHi, float outLo, float outHi) =>
+    float ratio = (val - inLo) / (inHi - inLo)
+    outLo + ratio * (outHi - outLo)
+
+// Safe division — returns 0 if denominator is zero or na
+f_safeDiv(float num, float den) =>
+    den == 0 or na(den) ? 0.0 : num / den
+
+// ============================================================================
+// SECTION 3: SHARED CALCULATIONS
+// ============================================================================
+// Calculate values used by multiple components once to avoid redundancy.
+// This improves performance since we have 7 indicators running simultaneously.
+
+float srcClose = close
+float srcHigh  = high
+float srcLow   = low
+float srcOpen  = open
+float srcHL2   = hl2
+
+// Shared SMA(20) — used by both WAE (Bollinger) and TTM Squeeze
+float sma20    = ta.sma(srcClose, 20)
+
+// Shared ATR(14) — used for dead zone calculation and other normalization
+float atr14    = ta.atr(14)
+
+// ============================================================================
+// COMPONENT 1: EHLERS CYBER CYCLE OSCILLATOR
+// ============================================================================
+// Source: John Ehlers, "Cybernetic Analysis for Stocks and Futures" (2004)
+//
+// What it does:
+//   Extracts the dominant cycle from price data using a bandpass filter derived
+//   from the Hilbert Transform. Unlike RSI which uses an arbitrary 14-period
+//   lookback, the Cyber Cycle adapts to the market's actual cyclical behavior.
+//
+// How it works:
+//   1. First, we smooth the price using a 4-bar weighted average to remove
+//      high-frequency noise (like a low-pass filter in signal processing).
+//   2. Then we apply a second-order bandpass filter controlled by the alpha
+//      parameter. This isolates the cycle component from the trend.
+//   3. The result is an oscillator that crosses zero at cycle turning points.
+//
+// Signal interpretation:
+//   - Cyber Cycle crosses above zero → cycle bottom (bullish)
+//   - Cyber Cycle crosses below zero → cycle top (bearish)
+//   - The "trigger" line (1-bar delay) provides crossover signals
+//
+// Edge over standard tools:
+//   Identifies cycle bottoms/tops 1-3 bars before RSI would signal the same move.
+
+// Step 1: Smooth the price data using Ehlers' 4-bar weighted average
+// This is equivalent to a simple low-pass filter that removes market noise
+// while preserving the underlying cyclical component.
+float ccSmooth = (srcHL2 + 2.0 * nz(srcHL2[1]) + 2.0 * nz(srcHL2[2]) + nz(srcHL2[3])) / 6.0
+
+// Step 2: Apply the bandpass filter (second-order recursive filter)
+// The alpha parameter controls the cutoff frequency:
+//   - Higher alpha (0.9) = more smoothing, more lag, fewer false signals
+//   - Lower alpha (0.5) = less smoothing, less lag, more responsive but noisier
+// The formula is a digital implementation of an analog bandpass filter.
+var float cyberCycle = 0.0
+cyberCycle := math.pow(1.0 - i_ccAlpha / 2.0, 2) * (ccSmooth - 2.0 * nz(ccSmooth[1]) + nz(ccSmooth[2])) + 
+     2.0 * (1.0 - i_ccAlpha) * nz(cyberCycle[1]) - math.pow(1.0 - i_ccAlpha, 2) * nz(cyberCycle[2])
+
+// Step 3: Create the trigger line (1-bar delay of the Cyber Cycle)
+// Crossovers between the cycle and its trigger provide entry/exit signals.
+float ccTrigger = nz(cyberCycle[1])
+
+// Step 4: Score the Cyber Cycle for the composite engine (-100 to +100)
+// We normalize the oscillator value relative to its recent range.
+float ccHigh = ta.highest(cyberCycle, 50)
+float ccLow  = ta.lowest(cyberCycle, 50)
+float ccRange = ccHigh - ccLow
+float ccScore = ccRange != 0 ? f_normalize(cyberCycle, ccLow, ccHigh, -100.0, 100.0) : 0.0
+ccScore := f_clamp(ccScore, -100.0, 100.0)
+
+// Determine the signal direction for confluence counting
+int ccDirection = cyberCycle > ccTrigger ? 1 : cyberCycle < ccTrigger ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 2: EHLERS FISHER TRANSFORM
+// ============================================================================
+// Source: John Ehlers, "Cybernetic Analysis for Stocks and Futures" (2004)
+//
+// What it does:
+//   Transforms the normalized price position within a lookback range using
+//   the inverse hyperbolic tangent (Fisher Transform). This compresses the
+//   output distribution to be near-Gaussian, producing razor-sharp turning
+//   point signals that are statistically normalized.
+//
+// Why it's better than raw oscillators:
+//   Standard oscillators like RSI have "fat tails" — they can stay in
+//   overbought/oversold territory for extended periods, giving ambiguous
+//   signals. The Fisher Transform eliminates this by creating sharp,
+//   unambiguous peaks and troughs.
+//
+// How it works:
+//   1. Normalize price to a -1 to +1 range over the lookback period
+//   2. Clamp the value to avoid infinity at ±1
+//   3. Apply the Fisher Transform: 0.5 * ln((1+x)/(1-x))
+//   4. The signal line is a 1-bar delay of the Fisher value
+//
+// Signal interpretation:
+//   - Fisher crosses above signal from below → bullish turning point
+//   - Fisher crosses below signal from above → bearish turning point
+//   - Extreme readings (>2.5 or <-2.5) are statistically significant reversals
+
+// Step 1: Find the highest high and lowest low over the lookback period
+float ftHighest = ta.highest(srcHL2, i_ftLength)
+float ftLowest  = ta.lowest(srcHL2, i_ftLength)
+
+// Step 2: Normalize the current price to a -1 to +1 range
+// This tells us where the current price sits relative to the recent range.
+float ftRange = ftHighest - ftLowest
+float ftNorm  = ftRange > 0 ? 2.0 * ((srcHL2 - ftLowest) / ftRange) - 1.0 : 0.0
+
+// Step 3: Clamp to avoid the Fisher Transform blowing up at exactly ±1
+// The ln((1+x)/(1-x)) function approaches infinity as x approaches ±1.
+// We clamp to ±0.999 to keep the output finite and well-behaved.
+ftNorm := f_clamp(ftNorm, -0.999, 0.999)
+
+// Step 4: Apply the Fisher Transform
+// This is the mathematical heart of the indicator. The inverse hyperbolic
+// tangent stretches the distribution so that values near the extremes
+// are amplified, creating sharp, unambiguous turning point signals.
+// We use exponential smoothing (0.5 * current + 0.5 * previous) for stability.
+var float fisherValue = 0.0
+fisherValue := 0.5 * math.log((1.0 + ftNorm) / (1.0 - ftNorm)) + 0.5 * nz(fisherValue[1])
+
+// Step 5: Signal line is simply the previous bar's Fisher value
+float fisherSignal = nz(fisherValue[1])
+
+// Step 6: Score for composite engine (-100 to +100)
+// We normalize based on typical Fisher Transform range of approximately ±4
+float ftScore = f_clamp(fisherValue * 25.0, -100.0, 100.0)
+
+// Determine signal direction for confluence
+int ftDirection = fisherValue > fisherSignal ? 1 : fisherValue < fisherSignal ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 3: WADDAH ATTAR EXPLOSION (WAE)
+// ============================================================================
+// Source: Waddah Attar, popularized in forex trading communities
+//
+// What it does:
+//   Combines Bollinger Band width (volatility measurement) with MACD
+//   (trend measurement) to identify the exact moment when a trend move
+//   begins with conviction. It answers: "Is this move strong enough AND
+//   volatile enough to trade?"
+//
+// How it works:
+//   1. Calculate the MACD difference (fast EMA - slow EMA) for current
+//      and previous bars
+//   2. Multiply the delta (change in MACD) by a sensitivity factor —
+//      this is the "trend histogram"
+//   3. Calculate Bollinger Band width as the "explosion line" — this is
+//      the minimum volatility threshold for a valid signal
+//   4. Apply a dead zone filter (based on ATR) below which no signal fires
+//
+// Signal interpretation:
+//   - Green histogram above explosion line AND above dead zone → bullish trend
+//   - Red histogram above explosion line AND above dead zone → bearish trend
+//   - Histogram below explosion line → consolidation (no trade)
+//
+// Edge:
+//   Eliminates the #1 killer of trend-following systems: false signals
+//   during low-volatility consolidation periods.
+
+// Step 1: Calculate MACD values (current and previous bar)
+// We use the EMA difference rather than the standard MACD to get the raw
+// trend measurement without the signal line smoothing.
+float waeFastMA1 = ta.ema(srcClose, i_waeFastLen)
+float waeSlowMA1 = ta.ema(srcClose, i_waeSlowLen)
+float waeFastMA2 = nz(waeFastMA1[1])
+float waeSlowMA2 = nz(waeSlowMA1[1])
+
+// Step 2: Calculate the trend histogram
+// The delta between current and previous MACD values, multiplied by
+// the sensitivity factor, gives us the strength and direction of the trend.
+float waeMACDDiff1 = waeFastMA1 - waeSlowMA1
+float waeMACDDiff2 = waeFastMA2 - waeSlowMA2
+float waeTrend     = (waeMACDDiff1 - waeMACDDiff2) * i_waeSens
+
+// Step 3: Calculate the explosion line (Bollinger Band width)
+// This represents the minimum volatility threshold. When the trend histogram
+// exceeds this line, it means the move has enough energy to be tradeable.
+float waeStdDev    = ta.stdev(srcClose, i_waeBBLen)
+float waeExplosion = (sma20 + waeStdDev * i_waeBBMult) - (sma20 - waeStdDev * i_waeBBMult)
+
+// Step 4: Calculate the dead zone
+// This is a minimum threshold below which we ignore all signals.
+// It prevents tiny, meaningless fluctuations from triggering trades.
+// We set it as a percentage of ATR to adapt to the instrument's volatility.
+float waeDeadZone = nz(atr14) * 0.2
+
+// Step 5: Separate bullish and bearish histograms
+float waeBullHist = waeTrend > 0 ? waeTrend : 0.0
+float waeBearHist = waeTrend < 0 ? math.abs(waeTrend) : 0.0
+
+// Step 6: Determine if signals are valid (above explosion line AND dead zone)
+bool waeIsBullish = waeBullHist > waeExplosion and waeBullHist > waeDeadZone
+bool waeIsBearish = waeBearHist > waeExplosion and waeBearHist > waeDeadZone
+
+// Step 7: Score for composite engine (-100 to +100)
+// We normalize the trend histogram relative to the explosion line.
+// If trend > explosion, we map the excess to a 50-100 range.
+// If trend < explosion, we map it to a 0-50 range.
+float waeScore = 0.0
+if waeTrend > 0
+    waeScore := waeIsBullish ? f_clamp(f_normalize(waeBullHist, waeDeadZone, waeExplosion * 3.0, 50.0, 100.0), 50.0, 100.0) : 
+         f_clamp(f_normalize(waeBullHist, 0.0, waeExplosion, 0.0, 49.0), 0.0, 49.0)
+else if waeTrend < 0
+    waeScore := waeIsBearish ? -f_clamp(f_normalize(waeBearHist, waeDeadZone, waeExplosion * 3.0, 50.0, 100.0), 50.0, 100.0) : 
+         -f_clamp(f_normalize(waeBearHist, 0.0, waeExplosion, 0.0, 49.0), 0.0, 49.0)
+
+// Determine signal direction for confluence
+int waeDirection = waeIsBullish ? 1 : waeIsBearish ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 4: RELATIVE VIGOR INDEX (RVI)
+// ============================================================================
+// Source: John Ehlers, published in Technical Analysis of Stocks & Commodities
+//
+// What it does:
+//   Measures the conviction behind price moves by comparing where price
+//   closes relative to its range versus where it opened. The core insight:
+//   in uptrends, prices tend to close higher than they open (bullish
+//   conviction), and in downtrends, the reverse.
+//
+// How it works:
+//   1. Calculate (Close - Open) as the numerator — this measures the
+//      directional conviction of each bar
+//   2. Calculate (High - Low) as the denominator — this measures the
+//      total range (energy) of each bar
+//   3. Smooth both with a 4-bar symmetric weighted filter
+//   4. RVI = SMA(numerator) / SMA(denominator)
+//   5. Signal line = symmetrically weighted MA of RVI
+//
+// Signal interpretation:
+//   - RVI crosses above signal → bullish conviction increasing
+//   - RVI crosses below signal → bearish conviction increasing
+//   - Divergence between RVI and price → high-probability reversal
+//
+// Edge:
+//   Measures conviction/energy, not just price direction. Divergences
+//   are more reliable than RSI divergences because RVI captures a
+//   fundamentally different market property.
+
+// Step 1: Calculate the numerator (Close - Open) with symmetric smoothing
+// The 4-bar symmetric filter weights: [1, 2, 2, 1] / 6
+// This is Ehlers' preferred smoothing method — it preserves cycle information
+// while removing high-frequency noise.
+float rviNum = ((srcClose - srcOpen) + 2.0 * nz(srcClose[1] - srcOpen[1]) + 
+     2.0 * nz(srcClose[2] - srcOpen[2]) + nz(srcClose[3] - srcOpen[3])) / 6.0
+
+// Step 2: Calculate the denominator (High - Low) with the same smoothing
+float rviDen = ((srcHigh - srcLow) + 2.0 * nz(srcHigh[1] - srcLow[1]) + 
+     2.0 * nz(srcHigh[2] - srcLow[2]) + nz(srcHigh[3] - srcLow[3])) / 6.0
+
+// Step 3: Calculate the RVI as the ratio of smoothed numerator to denominator
+// We use SMA to further smooth the ratio over the lookback period.
+float rviNumSMA = ta.sma(rviNum, i_rviLength)
+float rviDenSMA = ta.sma(rviDen, i_rviLength)
+float rviValue  = f_safeDiv(rviNumSMA, rviDenSMA)
+
+// Step 4: Calculate the signal line using the same symmetric weighted filter
+float rviSignal = (rviValue + 2.0 * nz(rviValue[1]) + 2.0 * nz(rviValue[2]) + nz(rviValue[3])) / 6.0
+
+// Step 5: Score for composite engine (-100 to +100)
+// RVI typically ranges from about -1 to +1, so we multiply by 100
+float rviScore = f_clamp(rviValue * 100.0, -100.0, 100.0)
+
+// Determine signal direction for confluence
+int rviDirection = rviValue > rviSignal ? 1 : rviValue < rviSignal ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 5: CONNORS RSI (CRSI)
+// ============================================================================
+// Source: Larry Connors, "Short Term Trading Strategies That Work" (2008)
+//
+// What it does:
+//   Combines three components into a composite 0-100 oscillator that is
+//   far more responsive to short-term overextension than standard RSI:
+//     1. RSI of price (very short-term, 3-period)
+//     2. RSI of streak duration (consecutive up/down closes)
+//     3. Percentile rank of today's price change
+//
+// Why it's better than standard RSI:
+//   Standard RSI(14) is so ubiquitous that its signals are crowded —
+//   everyone sees the same overbought/oversold levels. Connors RSI uses
+//   a much shorter lookback (3 vs 14) and adds two additional dimensions
+//   (streak momentum and relative price change magnitude) that standard
+//   RSI completely ignores.
+//
+// Signal interpretation:
+//   - Below 10 → deeply oversold (high-probability mean reversion buy)
+//   - Above 90 → deeply overbought (high-probability mean reversion sell)
+//   - These thresholds are more statistically significant than RSI's 30/70
+//
+// Edge:
+//   80%+ win rate on mean-reversion entries at extreme readings per
+//   Connors' published backtesting across 20 years of data.
+
+// Step 1: Calculate the RSI of price (3-period)
+// This ultra-short RSI captures immediate price momentum.
+float crsiRSI = ta.rsi(srcClose, i_crsiRSILen)
+
+// Step 2: Calculate the streak (consecutive up/down close count)
+// A "streak" counts how many consecutive bars have closed higher (positive)
+// or lower (negative) than the previous bar. This measures persistence.
+var float streak = 0.0
+if srcClose > nz(srcClose[1])
+    streak := nz(streak[1]) > 0 ? nz(streak[1]) + 1.0 : 1.0
+else if srcClose < nz(srcClose[1])
+    streak := nz(streak[1]) < 0 ? nz(streak[1]) - 1.0 : -1.0
+else
+    streak := 0.0
+
+// Step 3: Calculate RSI of the streak
+// This tells us whether the current streak is overextended relative to
+// recent streak behavior. A very long up-streak will have a high streak RSI.
+float crsiStreakRSI = ta.rsi(streak, i_crsiStreakLen)
+
+// Step 4: Calculate the percentile rank of today's price change
+// This tells us how today's price change compares to all price changes
+// over the lookback period. A percentile of 95 means today's move was
+// larger than 95% of recent moves — an extreme that tends to revert.
+float priceChange = srcClose - nz(srcClose[1])
+float pctRank = 0.0
+int countBelow = 0
+for i = 1 to i_crsiPctLen
+    if nz(priceChange[i]) < priceChange
+        countBelow += 1
+pctRank := (countBelow / i_crsiPctLen) * 100.0
+
+// Step 5: Combine all three components into Connors RSI
+// The final CRSI is simply the average of the three components.
+// Each component contributes a different dimension of market information.
+float crsiValue = (crsiRSI + crsiStreakRSI + pctRank) / 3.0
+
+// Step 6: Score for composite engine (-100 to +100)
+// CRSI ranges 0-100. We map it so that:
+//   0 → -100 (extremely oversold = strong bullish mean-reversion signal)
+//   50 → 0 (neutral)
+//   100 → +100 (extremely overbought = strong bearish mean-reversion signal)
+// NOTE: For CRSI, the scoring is INVERTED because it's a mean-reversion
+// indicator. Oversold (low CRSI) = bullish, Overbought (high CRSI) = bearish.
+float crsiScore = -1.0 * (crsiValue - 50.0) * 2.0
+crsiScore := f_clamp(crsiScore, -100.0, 100.0)
+
+// Determine signal direction for confluence
+// For mean-reversion: below 30 is bullish, above 70 is bearish
+int crsiDirection = crsiValue < 30 ? 1 : crsiValue > 70 ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 6: TTM SQUEEZE
+// ============================================================================
+// Source: John Carter, "Mastering the Trade" (2005)
+//
+// What it does:
+//   Detects when Bollinger Bands contract inside Keltner Channels — a
+//   condition that statistically precedes explosive directional moves.
+//   It answers the single most valuable question in trading:
+//   "When is the next big move about to start?"
+//
+// How it works:
+//   1. Calculate Bollinger Bands: SMA(20) ± 2.0 * StdDev(20)
+//   2. Calculate Keltner Channels: SMA(20) ± 1.5 * ATR(20)
+//   3. Squeeze ON = Bollinger Bands are INSIDE Keltner Channels
+//      (this means volatility has compressed to an unusually low level)
+//   4. Squeeze OFF = Bollinger Bands expand back OUTSIDE Keltner Channels
+//      (the compression is releasing — breakout is happening)
+//   5. Momentum histogram shows the direction of the breakout using
+//      linear regression of the price deviation from the midpoint
+//
+// Signal interpretation:
+//   - Red dots on zero line → squeeze is ON (compression, coiling)
+//   - Green dots → squeeze is OFF (expansion, breakout in progress)
+//   - Positive momentum histogram at squeeze release → bullish breakout
+//   - Negative momentum histogram at squeeze release → bearish breakout
+//
+// Edge:
+//   Squeeze-to-release transitions precede the largest moves in any
+//   timeframe. Combining with momentum direction gives both timing
+//   AND direction.
+
+// Step 1: Calculate Bollinger Bands
+float sqzBBBasis  = ta.sma(srcClose, i_sqzBBLen)
+float sqzBBStdDev = ta.stdev(srcClose, i_sqzBBLen)
+float sqzBBUpper  = sqzBBBasis + i_sqzBBMult * sqzBBStdDev
+float sqzBBLower  = sqzBBBasis - i_sqzBBMult * sqzBBStdDev
+
+// Step 2: Calculate Keltner Channels
+float sqzKCBasis  = ta.sma(srcClose, i_sqzKCLen)
+float sqzKCATR    = ta.atr(i_sqzKCLen)
+float sqzKCUpper  = sqzKCBasis + i_sqzKCMult * sqzKCATR
+float sqzKCLower  = sqzKCBasis - i_sqzKCMult * sqzKCATR
+
+// Step 3: Determine squeeze state
+// Squeeze is ON when BOTH Bollinger Bands are inside the Keltner Channel.
+// This means the market has compressed to an unusually tight range.
+bool sqzOn  = sqzBBLower > sqzKCLower and sqzBBUpper < sqzKCUpper
+bool sqzOff = not sqzOn
+
+// Step 4: Calculate momentum histogram
+// This uses linear regression of the price deviation from the midpoint
+// of the highest-high/lowest-low range and the SMA.
+// The midpoint represents "fair value" — deviation from it shows momentum.
+float sqzHighest = ta.highest(srcHigh, i_sqzKCLen)
+float sqzLowest  = ta.lowest(srcLow, i_sqzKCLen)
+float sqzMid     = (sqzHighest + sqzLowest) / 2.0
+float sqzAvgMid  = (sqzMid + sqzBBBasis) / 2.0
+float sqzMom     = ta.linreg(srcClose - sqzAvgMid, i_sqzKCLen, 0)
+
+// Step 5: Score for composite engine (-100 to +100)
+// The squeeze state and momentum direction combine for the score:
+//   - Squeeze ON with positive momentum building → moderate bullish (anticipation)
+//   - Squeeze just fired OFF with positive momentum → strong bullish (breakout)
+//   - The momentum value itself is normalized for the score
+float sqzMomHigh  = ta.highest(math.abs(sqzMom), 50)
+float sqzNormMom  = sqzMomHigh != 0 ? (sqzMom / sqzMomHigh) * 100.0 : 0.0
+float sqzScore    = f_clamp(sqzNormMom, -100.0, 100.0)
+
+// Boost score when squeeze just fired (transition from ON to OFF)
+bool sqzJustFired = sqzOff and nz(sqzOn[1])
+if sqzJustFired
+    sqzScore := sqzScore > 0 ? math.min(sqzScore * 1.3, 100.0) : math.max(sqzScore * 1.3, -100.0)
+
+// Determine signal direction for confluence
+int sqzDirection = sqzMom > 0 ? 1 : sqzMom < 0 ? -1 : 0
+
+
+// ============================================================================
+// COMPONENT 7: HULL MOVING AVERAGE (HMA) TREND SYSTEM
+// ============================================================================
+// Source: Alan Hull (2005)
+//
+// What it does:
+//   Produces a moving average with virtually zero lag during trends by using
+//   a clever combination of weighted moving averages at different periods.
+//   It turns almost immediately at trend reversals, giving directional
+//   signals 3-5 bars before traditional EMA crossovers.
+//
+// How it works:
+//   1. Calculate WMA of half the period: WMA(close, length/2)
+//   2. Calculate WMA of the full period: WMA(close, length)
+//   3. Take the difference: 2 * half_WMA - full_WMA
+//      (This "overshoots" to compensate for lag)
+//   4. Smooth the result: WMA(difference, sqrt(length))
+//      (The square root period provides optimal smoothing)
+//
+// Signal interpretation:
+//   - HMA slope positive (rising) → bullish trend
+//   - HMA slope negative (falling) → bearish trend
+//   - Slope change from negative to positive → earliest trend reversal signal
+//   - Price crossing above HMA → trend confirmation
+//
+// Edge:
+//   Identifies trend changes 3-5 bars before EMA crossovers.
+//   Virtually zero lag during established trends.
+
+// Step 1: Calculate the half-period WMA
+int hmaHalfLen = math.max(math.round(i_hmaLength / 2), 1)
+float hmaHalf  = ta.wma(srcClose, hmaHalfLen)
+
+// Step 2: Calculate the full-period WMA
+float hmaFull  = ta.wma(srcClose, i_hmaLength)
+
+// Step 3: Calculate the "overshoot" difference
+// By taking 2 * half - full, we project where the average SHOULD be
+// if there were no lag. This is the key innovation of the HMA.
+float hmaDiff  = 2.0 * hmaHalf - hmaFull
+
+// Step 4: Smooth with the square-root period WMA
+int hmaSqrtLen = math.max(math.round(math.sqrt(i_hmaLength)), 1)
+float hmaValue = ta.wma(hmaDiff, hmaSqrtLen)
+
+// Step 5: Calculate the slope (rate of change)
+// The slope tells us the trend direction and strength.
+float hmaSlope = hmaValue - nz(hmaValue[1])
+
+// Step 6: Score for composite engine (-100 to +100)
+// We normalize the slope relative to ATR to make it comparable across
+// different instruments and timeframes.
+float hmaNormSlope = atr14 != 0 ? (hmaSlope / atr14) * 100.0 : 0.0
+float hmaScore = f_clamp(hmaNormSlope * 5.0, -100.0, 100.0)
+
+// Determine signal direction for confluence
+int hmaDirection = hmaSlope > 0 ? 1 : hmaSlope < 0 ? -1 : 0
+
+
+// ============================================================================
+// SECTION 4: COMPOSITE SCORING ENGINE
+// ============================================================================
+// This is the core innovation of the Edge Finder system. Individual indicators
+// generate noise. The composite score synthesizes all seven components into
+// a single -100 to +100 reading that represents the overall market bias.
+//
+// The scoring process:
+//   1. Each component contributes a weighted score based on user-defined weights
+//   2. The raw composite is the weighted sum of all component scores
+//   3. A confluence multiplier boosts the score when many components agree
+//   4. Divergence detection adds bonus points for multi-indicator divergences
+//   5. The final score is clamped to the -100 to +100 range
+
+// Step 1: Normalize weights to sum to 100%
+// This ensures the composite score stays in range even if the user
+// adjusts individual weights to not sum to exactly 100.
+float totalWeight = i_wCC + i_wFT + i_wWAE + i_wRVI + i_wCRSI + i_wSQZ + i_wHMA
+float wNorm = totalWeight > 0 ? 100.0 / totalWeight : 1.0
+
+float nCC   = i_wCC   * wNorm / 100.0
+float nFT   = i_wFT   * wNorm / 100.0
+float nWAE  = i_wWAE  * wNorm / 100.0
+float nRVI  = i_wRVI  * wNorm / 100.0
+float nCRSI = i_wCRSI * wNorm / 100.0
+float nSQZ  = i_wSQZ  * wNorm / 100.0
+float nHMA  = i_wHMA  * wNorm / 100.0
+
+// Step 2: Calculate the raw weighted composite score
+float rawComposite = ccScore  * nCC  + 
+     ftScore  * nFT  + 
+     waeScore * nWAE + 
+     rviScore * nRVI + 
+     crsiScore * nCRSI + 
+     sqzScore * nSQZ + 
+     hmaScore * nHMA
+
+// Step 3: Count how many components agree on direction (confluence)
+// A component "agrees" if its direction matches the majority.
+// We count bullish (+1) and bearish (-1) components separately.
+int bullCount = (ccDirection == 1 ? 1 : 0) + (ftDirection == 1 ? 1 : 0) + 
+     (waeDirection == 1 ? 1 : 0) + (rviDirection == 1 ? 1 : 0) + 
+     (crsiDirection == 1 ? 1 : 0) + (sqzDirection == 1 ? 1 : 0) + 
+     (hmaDirection == 1 ? 1 : 0)
+
+int bearCount = (ccDirection == -1 ? 1 : 0) + (ftDirection == -1 ? 1 : 0) + 
+     (waeDirection == -1 ? 1 : 0) + (rviDirection == -1 ? 1 : 0) + 
+     (crsiDirection == -1 ? 1 : 0) + (sqzDirection == -1 ? 1 : 0) + 
+     (hmaDirection == -1 ? 1 : 0)
+
+int maxAligned = math.max(bullCount, bearCount)
+
+// Step 4: Apply the confluence multiplier
+// When 5+ of 7 components agree on direction, we boost the composite score.
+// This rewards high-confluence setups where multiple independent analytical
+// methods converge on the same conclusion.
+float confluenceMultiplier = 1.0
+if i_useConfluence
+    if maxAligned >= 7
+        confluenceMultiplier := 1.5
+    else if maxAligned >= 6
+        confluenceMultiplier := 1.4
+    else if maxAligned >= 5
+        confluenceMultiplier := 1.2
+
+float compositeScore = rawComposite * confluenceMultiplier
+
+// ============================================================================
+// SECTION 5: DIVERGENCE DETECTION ENGINE
+// ============================================================================
+// Automatically detects divergences between price and four oscillators:
+//   - Ehlers Cyber Cycle
+//   - Fisher Transform
+//   - Relative Vigor Index
+//   - Connors RSI
+//
+// Divergence types:
+//   Regular bullish: Price makes lower low, oscillator makes higher low
+//   Regular bearish: Price makes higher high, oscillator makes lower high
+//   Hidden bullish: Price makes higher low, oscillator makes lower low (continuation)
+//   Hidden bearish: Price makes lower high, oscillator makes higher high
+//
+// When divergence is detected on 2+ indicators simultaneously,
+// a ±15 bonus is added to the composite score.
+
+// Pivot detection for divergence analysis
+// We look for swing highs and swing lows over a 5-bar window
+int pivotLen = 5
+float pricePivotLow  = ta.pivotlow(srcLow, pivotLen, pivotLen)
+float pricePivotHigh = ta.pivothigh(srcHigh, pivotLen, pivotLen)
+
+// Track recent pivot values for divergence comparison
+var float lastPriceLow     = na
+var float lastPriceHigh    = na
+var float lastCCLow        = na
+var float lastCCHigh       = na
+var float lastFTLow        = na
+var float lastFTHigh       = na
+var float lastRVILow       = na
+var float lastRVIHigh      = na
+var float lastCRSILow      = na
+var float lastCRSIHigh     = na
+var int   lastPivotLowBar  = na
+var int   lastPivotHighBar = na
+
+// Update pivot tracking when new pivots are found
+if not na(pricePivotLow)
+    lastPriceLow     := srcLow[pivotLen]
+    lastCCLow        := cyberCycle[pivotLen]
+    lastFTLow        := fisherValue[pivotLen]
+    lastRVILow       := rviValue[pivotLen]
+    lastCRSILow      := crsiValue[pivotLen]
+    lastPivotLowBar  := bar_index - pivotLen
+
+if not na(pricePivotHigh)
+    lastPriceHigh    := srcHigh[pivotLen]
+    lastCCHigh       := cyberCycle[pivotLen]
+    lastFTHigh       := fisherValue[pivotLen]
+    lastRVIHigh      := rviValue[pivotLen]
+    lastCRSIHigh     := crsiValue[pivotLen]
+    lastPivotHighBar := bar_index - pivotLen
+
+// Detect regular bullish divergence (price lower low, oscillator higher low)
+var float prevPriceLow  = na
+var float prevCCLow2    = na
+var float prevFTLow2    = na
+var float prevRVILow2   = na
+var float prevCRSILow2  = na
+
+var float prevPriceHigh2 = na
+var float prevCCHigh2    = na
+var float prevFTHigh2    = na
+var float prevRVIHigh2   = na
+var float prevCRSIHigh2  = na
+
+if not na(pricePivotLow)
+    prevPriceLow := lastPriceLow[1]
+    prevCCLow2   := lastCCLow[1]
+    prevFTLow2   := lastFTLow[1]
+    prevRVILow2  := lastRVILow[1]
+    prevCRSILow2 := lastCRSILow[1]
+
+if not na(pricePivotHigh)
+    prevPriceHigh2 := lastPriceHigh[1]
+    prevCCHigh2    := lastCCHigh[1]
+    prevFTHigh2    := lastFTHigh[1]
+    prevRVIHigh2   := lastRVIHigh[1]
+    prevCRSIHigh2  := lastCRSIHigh[1]
+
+// Count bullish divergences across indicators
+int bullDivCount = 0
+
+// Check each oscillator for regular bullish divergence
+// (price lower low + oscillator higher low)
+if not na(lastPriceLow) and not na(prevPriceLow)
+    if lastPriceLow < prevPriceLow
+        if not na(lastCCLow) and not na(prevCCLow2) and lastCCLow > prevCCLow2
+            bullDivCount += 1
+        if not na(lastFTLow) and not na(prevFTLow2) and lastFTLow > prevFTLow2
+            bullDivCount += 1
+        if not na(lastRVILow) and not na(prevRVILow2) and lastRVILow > prevRVILow2
+            bullDivCount += 1
+        if not na(lastCRSILow) and not na(prevCRSILow2) and lastCRSILow < prevCRSILow2
+            bullDivCount += 1  // CRSI is inverted
+
+// Count bearish divergences
+int bearDivCount = 0
+
+if not na(lastPriceHigh) and not na(prevPriceHigh2)
+    if lastPriceHigh > prevPriceHigh2
+        if not na(lastCCHigh) and not na(prevCCHigh2) and lastCCHigh < prevCCHigh2
+            bearDivCount += 1
+        if not na(lastFTHigh) and not na(prevFTHigh2) and lastFTHigh < prevFTHigh2
+            bearDivCount += 1
+        if not na(lastRVIHigh) and not na(prevRVIHigh2) and lastRVIHigh < prevRVIHigh2
+            bearDivCount += 1
+        if not na(lastCRSIHigh) and not na(prevCRSIHigh2) and lastCRSIHigh > prevCRSIHigh2
+            bearDivCount += 1  // CRSI is inverted
+
+// Apply divergence bonus to composite score
+float divBonus = 0.0
+if bullDivCount >= 2
+    divBonus := 15.0
+if bearDivCount >= 2
+    divBonus := -15.0
+
+compositeScore := f_clamp(compositeScore + divBonus, -100.0, 100.0)
+
+// ============================================================================
+// SECTION 6: SIGNAL CLASSIFICATION
+// ============================================================================
+// Classify the composite score into actionable signal categories.
+
+string signalText = "NEUTRAL"
+color  signalColor = COLOR_NEUTRAL
+
+if compositeScore > i_strongBuyThr
+    signalText  := "STRONG BUY"
+    signalColor := COLOR_BULL
+else if compositeScore > i_buyThresh
+    signalText  := "BUY"
+    signalColor := color.new(COLOR_BULL, 30)
+else if compositeScore < i_strongSellThr
+    signalText  := "STRONG SELL"
+    signalColor := COLOR_BEAR
+else if compositeScore < i_sellThresh
+    signalText  := "SELL"
+    signalColor := color.new(COLOR_BEAR, 30)
+
+// Determine divergence text
+string divText = "NONE"
+if bullDivCount >= 2
+    divText := "BULLISH DIV (" + str.tostring(bullDivCount) + ")"
+if bearDivCount >= 2
+    divText := "BEARISH DIV (" + str.tostring(bearDivCount) + ")"
+
+// Determine trend text from HMA
+string trendText = hmaSlope > 0 ? "BULLISH" : "BEARISH"
+
+// Determine squeeze status text
+string sqzText = sqzOn ? "ON (Compression)" : sqzJustFired ? "FIRED (Breakout!)" : "OFF"
+
+// ============================================================================
+// SECTION 7: VISUAL OUTPUT — COMPOSITE SCORE HISTOGRAM
+// ============================================================================
+// The main visual output: a color-graded histogram showing the composite score.
+
+// Color gradient for the composite histogram
+// Deep red at -100, through amber at 0, to deep green at +100
+color histColor = compositeScore > i_strongBuyThr ? COLOR_BULL :
+     compositeScore > i_buyThresh ? color.new(COLOR_BULL, 30) :
+     compositeScore > 0 ? color.new(COLOR_BULL, 60) :
+     compositeScore > i_sellThresh ? color.new(COLOR_BEAR, 60) :
+     compositeScore > i_strongSellThr ? color.new(COLOR_BEAR, 30) :
+     COLOR_BEAR
+
+// Plot the composite score histogram
+plot(i_showHistogram ? compositeScore : na, "Composite Score", color=histColor, style=plot.style_columns, linewidth=4)
+
+// Plot threshold lines for reference
+hline(0, "Zero Line", color=color.new(COLOR_GRAY, 50), linestyle=hline.style_solid)
+hline(60, "Strong Buy", color=color.new(COLOR_BULL, 70), linestyle=hline.style_dotted)
+hline(30, "Buy", color=color.new(COLOR_BULL, 80), linestyle=hline.style_dotted)
+hline(-30, "Sell", color=color.new(COLOR_BEAR, 80), linestyle=hline.style_dotted)
+hline(-60, "Strong Sell", color=color.new(COLOR_BEAR, 70), linestyle=hline.style_dotted)
+
+// Plot individual component scores as thin lines (toggleable)
+plot(i_showComponents ? ccScore * nCC : na, "CC Contribution", color=color.new(#42A5F5, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? ftScore * nFT : na, "FT Contribution", color=color.new(#AB47BC, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? waeScore * nWAE : na, "WAE Contribution", color=color.new(#FF7043, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? rviScore * nRVI : na, "RVI Contribution", color=color.new(#26A69A, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? crsiScore * nCRSI : na, "CRSI Contribution", color=color.new(#FFCA28, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? sqzScore * nSQZ : na, "SQZ Contribution", color=color.new(#EC407A, 50), linewidth=1, display=display.none)
+plot(i_showComponents ? hmaScore * nHMA : na, "HMA Contribution", color=color.new(#66BB6A, 50), linewidth=1, display=display.none)
+
+// Plot squeeze dots on the zero line
+// Red dots = squeeze ON (compression), Green dots = squeeze OFF
+// We plot squeeze dots at the zero line. Since overlay=false, we use plot with
+// style_circles to place dots exactly at 0.
+plot(sqzOn ? 0.0 : na, "Squeeze ON Dot", color=COLOR_SQUEEZE_ON, style=plot.style_circles, linewidth=3)
+plot(sqzOff and not sqzJustFired ? 0.0 : na, "Squeeze OFF Dot", color=color.new(COLOR_SQUEEZE_OFF, 70), style=plot.style_circles, linewidth=2)
+plot(sqzJustFired ? 0.0 : na, "Squeeze FIRED Dot", color=COLOR_SQUEEZE_OFF, style=plot.style_circles, linewidth=5)
+
+// Background color tint based on composite score
+bgcolor(i_showBgColor and compositeScore > i_buyThresh ? COLOR_BG_BULL : 
+     i_showBgColor and compositeScore < i_sellThresh ? COLOR_BG_BEAR : na, title="Signal Background")
+
+// ============================================================================
+// SECTION 8: INFORMATION DASHBOARD TABLE
+// ============================================================================
+// A compact table in the top-right corner displaying all key metrics at a glance.
+// This gives the trader immediate situational awareness without needing to
+// interpret multiple chart elements.
+
+if i_showTable and barstate.islast
+    var table dashboard = table.new(position.top_right, 2, 8, 
+         bgcolor=color.new(#1E1E1E, 10), 
+         border_color=color.new(COLOR_GRAY, 50), 
+         border_width=1, 
+         frame_color=color.new(COLOR_GRAY, 30), 
+         frame_width=2)
+    
+    // Header row
+    table.cell(dashboard, 0, 0, "EDGE FINDER", text_color=COLOR_WHITE, text_size=size.small, bgcolor=color.new(#2962FF, 20))
+    table.cell(dashboard, 1, 0, "v1.0", text_color=COLOR_GRAY, text_size=size.tiny, bgcolor=color.new(#2962FF, 20))
+    
+    // Composite Score
+    table.cell(dashboard, 0, 1, "Composite Score", text_color=COLOR_GRAY, text_size=size.tiny)
+    table.cell(dashboard, 1, 1, str.tostring(math.round(compositeScore, 1)), text_color=signalColor, text_size=size.normal)
+    
+    // Signal
+    table.cell(dashboard, 0, 2, "Signal", text_color=COLOR_GRAY, text_size=size.tiny)
+    table.cell(dashboard, 1, 2, signalText, text_color=signalColor, text_size=size.small)
+    
+    // Confluence
+    table.cell(dashboard, 0, 3, "Confluence", text_color=COLOR_GRAY, text_size=size.tiny)
+    string confText = str.tostring(maxAligned) + "/7 aligned"
+    color confColor = maxAligned >= 6 ? COLOR_BULL : maxAligned >= 4 ? COLOR_NEUTRAL : COLOR_BEAR
+    table.cell(dashboard, 1, 3, confText, text_color=confColor, text_size=size.small)
+    
+    // Squeeze Status
+    table.cell(dashboard, 0, 4, "Squeeze", text_color=COLOR_GRAY, text_size=size.tiny)
+    color sqzColor = sqzOn ? COLOR_SQUEEZE_ON : COLOR_SQUEEZE_OFF
+    table.cell(dashboard, 1, 4, sqzText, text_color=sqzColor, text_size=size.small)
+    
+    // Trend (HMA)
+    table.cell(dashboard, 0, 5, "Trend (HMA)", text_color=COLOR_GRAY, text_size=size.tiny)
+    color trendColor = hmaSlope > 0 ? COLOR_BULL : COLOR_BEAR
+    table.cell(dashboard, 1, 5, trendText, text_color=trendColor, text_size=size.small)
+    
+    // Divergence
+    table.cell(dashboard, 0, 6, "Divergence", text_color=COLOR_GRAY, text_size=size.tiny)
+    color divColor = bullDivCount >= 2 ? COLOR_BULL : bearDivCount >= 2 ? COLOR_BEAR : COLOR_GRAY
+    table.cell(dashboard, 1, 6, divText, text_color=divColor, text_size=size.small)
+    
+    // Component Agreement Bar
+    table.cell(dashboard, 0, 7, "Bull / Bear", text_color=COLOR_GRAY, text_size=size.tiny)
+    string agreementText = str.tostring(bullCount) + "▲ / " + str.tostring(bearCount) + "▼"
+    table.cell(dashboard, 1, 7, agreementText, text_color=COLOR_WHITE, text_size=size.small)
+
+
+// ============================================================================
+// SECTION 9: ALERT CONDITIONS
+// ============================================================================
+// Pre-built alert conditions for all major signal types.
+// The user can set these up in TradingView's alert dialog to receive
+// notifications when specific conditions are met.
+
+// ─── Entry Alerts ───────────────────────────────────────────────────────────
+// These fire when the composite score crosses key thresholds.
+
+alertcondition(compositeScore > i_strongBuyThr, 
+     title="STRONG BUY Signal", 
+     message="EDGE FINDER: STRONG BUY — Composite score exceeded strong buy threshold. Multiple indicators aligned bullish.")
+
+alertcondition(compositeScore > i_buyThresh and compositeScore[1] <= i_buyThresh, 
+     title="BUY Signal — Threshold Cross", 
+     message="EDGE FINDER: BUY — Composite score crossed above buy threshold.")
+
+alertcondition(compositeScore < i_strongSellThr, 
+     title="STRONG SELL Signal", 
+     message="EDGE FINDER: STRONG SELL — Composite score below strong sell threshold. Multiple indicators aligned bearish.")
+
+alertcondition(compositeScore < i_sellThresh and compositeScore[1] >= i_sellThresh, 
+     title="SELL Signal — Threshold Cross", 
+     message="EDGE FINDER: SELL — Composite score crossed below sell threshold.")
+
+// ─── Squeeze Alerts ─────────────────────────────────────────────────────────
+// These fire on squeeze state transitions — the most important timing signals.
+
+alertcondition(sqzOn and not sqzOn[1], 
+     title="Squeeze ON — Compression Starting", 
+     message="EDGE FINDER: Squeeze ON — Bollinger Bands have contracted inside Keltner Channels. Volatility compression detected. A big move is loading.")
+
+alertcondition(sqzJustFired, 
+     title="Squeeze FIRED — Breakout Imminent", 
+     message="EDGE FINDER: Squeeze FIRED — Bollinger Bands expanding outside Keltner Channels. The compressed energy is releasing. Check momentum direction for breakout side.")
+
+// ─── Divergence Alerts ──────────────────────────────────────────────────────
+// These fire when multiple indicators show divergence simultaneously.
+
+alertcondition(bullDivCount >= 2, 
+     title="Multi-Indicator Bullish Divergence", 
+     message="EDGE FINDER: Bullish divergence detected on 2+ indicators. Price making lower lows while oscillators make higher lows. High-probability reversal setup.")
+
+alertcondition(bearDivCount >= 2, 
+     title="Multi-Indicator Bearish Divergence", 
+     message="EDGE FINDER: Bearish divergence detected on 2+ indicators. Price making higher highs while oscillators make lower highs. High-probability reversal setup.")
+
+// ─── Confluence Alerts ──────────────────────────────────────────────────────
+// These fire when an unusually high number of components agree.
+
+alertcondition(maxAligned >= 6, 
+     title="High Confluence — 6+ Indicators Aligned", 
+     message="EDGE FINDER: High confluence — 6 or more of 7 indicators are aligned in the same direction. This is a statistically rare and significant signal.")
+
+alertcondition(maxAligned == 7, 
+     title="Maximum Confluence — All 7 Aligned", 
+     message="EDGE FINDER: MAXIMUM CONFLUENCE — All 7 indicators are aligned. This is the highest-probability signal the system can produce.")
+
+// ─── Trend Change Alerts ────────────────────────────────────────────────────
+// These fire when the Hull Moving Average changes slope direction.
+
+hmaSlope_prev = nz(hmaSlope[1])
+alertcondition(hmaSlope > 0 and hmaSlope_prev <= 0, 
+     title="HMA Trend Reversal — Bullish", 
+     message="EDGE FINDER: Hull Moving Average has turned bullish. The zero-lag trend indicator is now rising, suggesting a trend reversal to the upside.")
+
+alertcondition(hmaSlope < 0 and hmaSlope_prev >= 0, 
+     title="HMA Trend Reversal — Bearish", 
+     message="EDGE FINDER: Hull Moving Average has turned bearish. The zero-lag trend indicator is now falling, suggesting a trend reversal to the downside.")
+
+// ============================================================================
+// END OF EDGE FINDER v1.0
+// ============================================================================

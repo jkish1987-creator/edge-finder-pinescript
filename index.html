@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDGE FINDER — Pine Script v5 Composite Signal System</title>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent-green: #3fb950;
+            --accent-blue: #58a6ff;
+            --accent-purple: #bc8cff;
+            --accent-red: #f85149;
+            --accent-yellow: #d29922;
+            --border: #30363d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Header */
+        header {
+            border-bottom: 1px solid var(--border);
+            padding: 24px 0;
+            background: var(--bg-secondary);
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .logo h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .logo h1 span {
+            color: var(--text-secondary);
+            font-weight: 400;
+            font-size: 14px;
+        }
+
+        .version-badge {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 12px;
+            color: var(--accent-green);
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 48px 0 32px;
+            text-align: center;
+        }
+
+        .hero h2 {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero p {
+            color: var(--text-secondary);
+            font-size: 16px;
+            max-width: 700px;
+            margin: 0 auto 24px;
+        }
+
+        /* Components Grid */
+        .components {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+
+        .component-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .component-num {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent-blue);
+            flex-shrink: 0;
+        }
+
+        .component-info h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .component-info p {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Copy Section */
+        .copy-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 32px;
+        }
+
+        .copy-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .copy-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-icon {
+            color: var(--accent-yellow);
+            font-size: 14px;
+        }
+
+        .file-name {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .file-size {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .copy-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--accent-green);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background: #46d15a;
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--text-secondary);
+        }
+
+        .btn-success {
+            background: var(--accent-green);
+            color: #000;
+        }
+
+        .code-container {
+            position: relative;
+            max-height: 500px;
+            overflow: auto;
+        }
+
+        .code-container pre {
+            padding: 16px 20px;
+            font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre;
+            overflow-x: auto;
+            tab-size: 4;
+        }
+
+        .code-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .code-container::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        .code-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        /* Instructions */
+        .instructions {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .instructions h3 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        .step {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        .step-num {
+            background: var(--accent-blue);
+            color: #000;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .step-text {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .step-text strong {
+            color: var(--text-primary);
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--accent-green);
+            color: #000;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 14px;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 24px 0;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+
+        footer a {
+            color: var(--accent-blue);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Status indicator */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+        }
+
+        .status-dot.blue { background: var(--accent-blue); }
+        .status-dot.purple { background: var(--accent-purple); }
+        .status-dot.yellow { background: var(--accent-yellow); }
+
+        @media (max-width: 768px) {
+            .hero h2 { font-size: 24px; }
+            .components { grid-template-columns: 1fr; }
+            .steps { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container header-content">
+            <div class="logo">
+                <div class="logo-icon">EF</div>
+                <h1>EDGE FINDER <span>Composite Signal System</span></h1>
+            </div>
+            <div class="version-badge">Pine Script v5 &middot; v1.0</div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <h2>7-Component Composite Signal Engine</h2>
+            <p>An advanced TradingView indicator combining seven academically validated, underutilized technical indicators into a unified scoring system with divergence detection, confluence analysis, and a real-time dashboard.</p>
+        </section>
+
+        <div class="status-bar">
+            <div class="status-item"><div class="status-dot"></div> 12 Alert Conditions</div>
+            <div class="status-item"><div class="status-dot blue"></div> 7 Indicator Components</div>
+            <div class="status-item"><div class="status-dot purple"></div> Divergence Detection</div>
+            <div class="status-item"><div class="status-dot yellow"></div> Real-time Dashboard</div>
+        </div>
+
+        <section class="components">
+            <div class="component-card">
+                <div class="component-num">1</div>
+                <div class="component-info">
+                    <h4>Ehlers Cyber Cycle</h4>
+                    <p>DSP-based cycle extraction oscillator</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">2</div>
+                <div class="component-info">
+                    <h4>Ehlers Fisher Transform</h4>
+                    <p>Gaussian turning point detection</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">3</div>
+                <div class="component-info">
+                    <h4>Waddah Attar Explosion</h4>
+                    <p>Trend + volatility confirmation</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">4</div>
+                <div class="component-info">
+                    <h4>Relative Vigor Index</h4>
+                    <p>Bar conviction measurement</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">5</div>
+                <div class="component-info">
+                    <h4>Connors RSI</h4>
+                    <p>Mean-reversion extreme detection</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">6</div>
+                <div class="component-info">
+                    <h4>TTM Squeeze</h4>
+                    <p>Compression/breakout detection</p>
+                </div>
+            </div>
+            <div class="component-card">
+                <div class="component-num">7</div>
+                <div class="component-info">
+                    <h4>Hull MA Trend System</h4>
+                    <p>Zero-lag trend identification</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="instructions">
+            <h3>How to Install</h3>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-num">1</div>
+                    <div class="step-text">Click <strong>"Copy to Clipboard"</strong> below</div>
+                </div>
+                <div class="step">
+                    <div class="step-num">2</div>
+                    <div class="step-text">Open <strong>TradingView</strong> and go to <strong>Pine Editor</strong></div>
+                </div>
+                <div class="step">
+                    <div class="step-num">3</div>
+                    <div class="step-text">Press <strong>Ctrl+A</strong> then <strong>Ctrl+V</strong> to paste</div>
+                </div>
+                <div class="step">
+                    <div class="step-num">4</div>
+                    <div class="step-text">Click <strong>"Add to chart"</strong> to compile and run</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="copy-section">
+            <div class="copy-header">
+                <div class="copy-header-left">
+                    <span class="file-icon">&#128196;</span>
+                    <span class="file-name">edge_finder.pine</span>
+                    <span class="file-size" id="fileSize"></span>
+                </div>
+                <div class="copy-actions">
+                    <button class="btn btn-secondary" onclick="selectAll()" title="Select all code">Select All</button>
+                    <button class="btn btn-primary" id="copyBtn" onclick="copyScript()">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25z"/></svg>
+                        Copy to Clipboard
+                    </button>
+                    <button class="btn btn-secondary" onclick="downloadScript()">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 011 12.25v-2.5a.75.75 0 011.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 00.25-.25v-2.5a.75.75 0 011.5 0v2.5A1.75 1.75 0 0113.25 14z"/><path d="M7.25 7.689V2a.75.75 0 011.5 0v5.689l1.97-1.969a.749.749 0 111.06 1.06l-3.25 3.25a.749.749 0 01-1.06 0L4.22 6.78a.749.749 0 111.06-1.06z"/></svg>
+                        Download
+                    </button>
+                </div>
+            </div>
+            <div class="code-container">
+                <pre id="codeContent"></pre>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>EDGE FINDER v1.0 &middot; Pine Script v5 &middot; Mozilla Public License 2.0</p>
+            <p style="margin-top:4px;">Built for <a href="https://www.tradingview.com" target="_blank">TradingView</a></p>
+        </div>
+    </footer>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let scriptContent = '';
+
+        // Load the script
+        fetch('edge_finder.pine')
+            .then(r => r.text())
+            .then(text => {
+                scriptContent = text;
+                document.getElementById('codeContent').textContent = text;
+                const lines = text.split('\n').length;
+                const size = (new Blob([text]).size / 1024).toFixed(1);
+                document.getElementById('fileSize').textContent = `${lines} lines · ${size} KB`;
+            })
+            .catch(() => {
+                document.getElementById('codeContent').textContent = 'Error loading script. Please refresh the page.';
+            });
+
+        function copyScript() {
+            navigator.clipboard.writeText(scriptContent).then(() => {
+                showToast('Copied to clipboard! Now paste into TradingView Pine Editor.');
+                const btn = document.getElementById('copyBtn');
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/></svg> Copied!';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-success');
+                setTimeout(() => {
+                    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25z"/></svg> Copy to Clipboard';
+                    btn.classList.remove('btn-success');
+                    btn.classList.add('btn-primary');
+                }, 3000);
+            }).catch(() => {
+                // Fallback: select the text
+                selectAll();
+                document.execCommand('copy');
+                showToast('Copied! Now paste into TradingView Pine Editor.');
+            });
+        }
+
+        function selectAll() {
+            const pre = document.getElementById('codeContent');
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            showToast('All code selected. Press Ctrl+C to copy.');
+        }
+
+        function downloadScript() {
+            const blob = new Blob([scriptContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'edge_finder.pine';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Download started!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+    </script>
+</body>
+</html>
