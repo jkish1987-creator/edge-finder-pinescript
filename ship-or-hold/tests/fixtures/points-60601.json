@@ -1,0 +1,112 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "s": "https://schema.org/",
+            "geo": "http://www.opengis.net/ont/geosparql#",
+            "unit": "http://codes.wmo.int/common/unit/",
+            "@vocab": "https://api.weather.gov/ontology#",
+            "geometry": {
+                "@id": "s:GeoCoordinates",
+                "@type": "geo:wktLiteral"
+            },
+            "city": "s:addressLocality",
+            "state": "s:addressRegion",
+            "distance": {
+                "@id": "s:Distance",
+                "@type": "s:QuantitativeValue"
+            },
+            "bearing": {
+                "@type": "s:QuantitativeValue"
+            },
+            "value": {
+                "@id": "s:value"
+            },
+            "unitCode": {
+                "@id": "s:unitCode",
+                "@type": "@id"
+            },
+            "forecastOffice": {
+                "@type": "@id"
+            },
+            "forecastGridData": {
+                "@type": "@id"
+            },
+            "publicZone": {
+                "@type": "@id"
+            },
+            "county": {
+                "@type": "@id"
+            }
+        }
+    ],
+    "id": "https://api.weather.gov/points/41.89,-87.62",
+    "type": "Feature",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            -87.62,
+            41.89
+        ]
+    },
+    "properties": {
+        "@id": "https://api.weather.gov/points/41.89,-87.62",
+        "@type": "wx:Point",
+        "cwa": "LOT",
+        "type": "land",
+        "forecastOffice": "https://api.weather.gov/offices/LOT",
+        "gridId": "LOT",
+        "gridX": 76,
+        "gridY": 74,
+        "forecast": "https://api.weather.gov/gridpoints/LOT/76,74/forecast",
+        "forecastHourly": "https://api.weather.gov/gridpoints/LOT/76,74/forecast/hourly",
+        "forecastGridData": "https://api.weather.gov/gridpoints/LOT/76,74",
+        "observationStations": "https://api.weather.gov/gridpoints/LOT/76,74/stations",
+        "relativeLocation": {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -87.6849386,
+                    41.8370453
+                ]
+            },
+            "properties": {
+                "city": "Chicago",
+                "state": "IL",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 0
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 0
+                }
+            }
+        },
+        "forecastZone": "https://api.weather.gov/zones/forecast/ILZ104",
+        "county": "https://api.weather.gov/zones/county/ILC031",
+        "fireWeatherZone": "https://api.weather.gov/zones/fire/ILZ014",
+        "timeZone": "America/Chicago",
+        "radarStation": "KLOT",
+        "astronomicalData": {
+            "sunrise": "2026-11-28T06:55:33-06:00",
+            "sunset": "2026-11-28T16:21:27-06:00",
+            "transit": "2026-11-28T11:38:30-06:00",
+            "civilTwilightBegin": "2026-11-28T06:24:47-06:00",
+            "civilTwilightEnd": "2026-11-28T16:52:13-06:00",
+            "nauticalTwilightBegin": "2026-11-28T05:50:17-06:00",
+            "nauticalTwilightEnd": "2026-11-28T17:26:43-06:00",
+            "astronomicalTwilightBegin": "2026-11-28T05:16:49-06:00",
+            "astronomicalTwilightEnd": "2026-11-28T18:00:11-06:00"
+        },
+        "nwr": {
+            "transmitter": "KWO39",
+            "sameCode": "017031",
+            "areaBroadcast": "https://api.weather.gov/radio/KWO39/broadcast",
+            "pointBroadcast": "https://api.weather.gov/points/41.89,-87.62/radio"
+        }
+    }
+}

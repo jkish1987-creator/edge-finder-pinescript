@@ -1,0 +1,112 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "s": "https://schema.org/",
+            "geo": "http://www.opengis.net/ont/geosparql#",
+            "unit": "http://codes.wmo.int/common/unit/",
+            "@vocab": "https://api.weather.gov/ontology#",
+            "geometry": {
+                "@id": "s:GeoCoordinates",
+                "@type": "geo:wktLiteral"
+            },
+            "city": "s:addressLocality",
+            "state": "s:addressRegion",
+            "distance": {
+                "@id": "s:Distance",
+                "@type": "s:QuantitativeValue"
+            },
+            "bearing": {
+                "@type": "s:QuantitativeValue"
+            },
+            "value": {
+                "@id": "s:value"
+            },
+            "unitCode": {
+                "@id": "s:unitCode",
+                "@type": "@id"
+            },
+            "forecastOffice": {
+                "@type": "@id"
+            },
+            "forecastGridData": {
+                "@type": "@id"
+            },
+            "publicZone": {
+                "@type": "@id"
+            },
+            "county": {
+                "@type": "@id"
+            }
+        }
+    ],
+    "id": "https://api.weather.gov/points/37.54,-77.43",
+    "type": "Feature",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            -77.43,
+            37.54
+        ]
+    },
+    "properties": {
+        "@id": "https://api.weather.gov/points/37.54,-77.43",
+        "@type": "wx:Point",
+        "cwa": "AKQ",
+        "type": "land",
+        "forecastOffice": "https://api.weather.gov/offices/AKQ",
+        "gridId": "AKQ",
+        "gridX": 46,
+        "gridY": 77,
+        "forecast": "https://api.weather.gov/gridpoints/AKQ/46,77/forecast",
+        "forecastHourly": "https://api.weather.gov/gridpoints/AKQ/46,77/forecast/hourly",
+        "forecastGridData": "https://api.weather.gov/gridpoints/AKQ/46,77",
+        "observationStations": "https://api.weather.gov/gridpoints/AKQ/46,77/stations",
+        "relativeLocation": {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -77.4760085,
+                    37.531399
+                ]
+            },
+            "properties": {
+                "city": "Richmond",
+                "state": "VA",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 0
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 0
+                }
+            }
+        },
+        "forecastZone": "https://api.weather.gov/zones/forecast/VAZ515",
+        "county": "https://api.weather.gov/zones/county/VAC760",
+        "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ515",
+        "timeZone": "America/New_York",
+        "radarStation": "KAKQ",
+        "astronomicalData": {
+            "sunrise": "2026-11-28T07:02:57-05:00",
+            "sunset": "2026-11-28T16:52:30-05:00",
+            "transit": "2026-11-28T11:57:44-05:00",
+            "civilTwilightBegin": "2026-11-28T06:34:25-05:00",
+            "civilTwilightEnd": "2026-11-28T17:21:03-05:00",
+            "nauticalTwilightBegin": "2026-11-28T06:02:10-05:00",
+            "nauticalTwilightEnd": "2026-11-28T17:53:17-05:00",
+            "astronomicalTwilightBegin": "2026-11-28T05:30:43-05:00",
+            "astronomicalTwilightEnd": "2026-11-28T18:24:44-05:00"
+        },
+        "nwr": {
+            "transmitter": "WXK65",
+            "sameCode": "051760",
+            "areaBroadcast": "https://api.weather.gov/radio/WXK65/broadcast",
+            "pointBroadcast": "https://api.weather.gov/points/37.54,-77.43/radio"
+        }
+    }
+}
