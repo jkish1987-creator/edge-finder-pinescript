@@ -1,0 +1,112 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "s": "https://schema.org/",
+            "geo": "http://www.opengis.net/ont/geosparql#",
+            "unit": "http://codes.wmo.int/common/unit/",
+            "@vocab": "https://api.weather.gov/ontology#",
+            "geometry": {
+                "@id": "s:GeoCoordinates",
+                "@type": "geo:wktLiteral"
+            },
+            "city": "s:addressLocality",
+            "state": "s:addressRegion",
+            "distance": {
+                "@id": "s:Distance",
+                "@type": "s:QuantitativeValue"
+            },
+            "bearing": {
+                "@type": "s:QuantitativeValue"
+            },
+            "value": {
+                "@id": "s:value"
+            },
+            "unitCode": {
+                "@id": "s:unitCode",
+                "@type": "@id"
+            },
+            "forecastOffice": {
+                "@type": "@id"
+            },
+            "forecastGridData": {
+                "@type": "@id"
+            },
+            "publicZone": {
+                "@type": "@id"
+            },
+            "county": {
+                "@type": "@id"
+            }
+        }
+    ],
+    "id": "https://api.weather.gov/points/44.58,-75.14",
+    "type": "Feature",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            -75.14,
+            44.58
+        ]
+    },
+    "properties": {
+        "@id": "https://api.weather.gov/points/44.58,-75.14",
+        "@type": "wx:Point",
+        "cwa": "BTV",
+        "type": "land",
+        "forecastOffice": "https://api.weather.gov/offices/BTV",
+        "gridId": "BTV",
+        "gridX": 25,
+        "gridY": 51,
+        "forecast": "https://api.weather.gov/gridpoints/BTV/25,51/forecast",
+        "forecastHourly": "https://api.weather.gov/gridpoints/BTV/25,51/forecast/hourly",
+        "forecastGridData": "https://api.weather.gov/gridpoints/BTV/25,51",
+        "observationStations": "https://api.weather.gov/gridpoints/BTV/25,51/stations",
+        "relativeLocation": {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -75.1665845,
+                    44.599995
+                ]
+            },
+            "properties": {
+                "city": "Canton",
+                "state": "NY",
+                "distance": {
+                    "unitCode": "wmoUnit:m",
+                    "value": 1306.7655996231
+                },
+                "bearing": {
+                    "unitCode": "wmoUnit:degree_(angle)",
+                    "value": 136
+                }
+            }
+        },
+        "forecastZone": "https://api.weather.gov/zones/forecast/NYZ087",
+        "county": "https://api.weather.gov/zones/county/NYC089",
+        "fireWeatherZone": "https://api.weather.gov/zones/fire/NYZ202",
+        "timeZone": "America/New_York",
+        "radarStation": "KTYX",
+        "astronomicalData": {
+            "sunrise": "2026-11-28T07:13:49-05:00",
+            "sunset": "2026-11-28T16:23:19-05:00",
+            "transit": "2026-11-28T11:48:34-05:00",
+            "civilTwilightBegin": "2026-11-28T06:41:22-05:00",
+            "civilTwilightEnd": "2026-11-28T16:55:46-05:00",
+            "nauticalTwilightBegin": "2026-11-28T06:05:11-05:00",
+            "nauticalTwilightEnd": "2026-11-28T17:31:57-05:00",
+            "astronomicalTwilightBegin": "2026-11-28T05:30:13-05:00",
+            "astronomicalTwilightEnd": "2026-11-28T18:06:55-05:00"
+        },
+        "nwr": {
+            "transmitter": "KBS508",
+            "sameCode": "036089",
+            "areaBroadcast": "https://api.weather.gov/radio/KBS508/broadcast",
+            "pointBroadcast": "https://api.weather.gov/points/44.58,-75.14/radio"
+        }
+    }
+}

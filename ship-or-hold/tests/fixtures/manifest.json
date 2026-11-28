@@ -1,0 +1,85 @@
+{
+ "savedAt": "2026-11-28T22:37:35+00:00",
+ "zips": {
+  "13617": {
+   "lat": 44.58,
+   "lon": -75.14,
+   "pointsUrl": "https://api.weather.gov/points/44.58,-75.14",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/BTV/25,51/forecast",
+   "forecastStatus": 200,
+   "place": "Canton, NY",
+   "timeZone": "America/New_York"
+  },
+  "32801": {
+   "lat": 28.54,
+   "lon": -81.37,
+   "pointsUrl": "https://api.weather.gov/points/28.54,-81.37",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/MLB/26,68/forecast",
+   "forecastStatus": 200,
+   "place": "Orlando, FL",
+   "timeZone": "America/New_York"
+  },
+  "55401": {
+   "lat": 44.99,
+   "lon": -93.27,
+   "pointsUrl": "https://api.weather.gov/points/44.99,-93.27",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/MPX/108,73/forecast",
+   "forecastStatus": 200,
+   "place": "Minneapolis, MN",
+   "timeZone": "America/Chicago"
+  },
+  "90012": {
+   "lat": 34.07,
+   "lon": -118.24,
+   "pointsUrl": "https://api.weather.gov/points/34.07,-118.24",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/LOX/155,46/forecast",
+   "forecastStatus": 200,
+   "place": "Los Angeles, CA",
+   "timeZone": "America/Los_Angeles"
+  },
+  "33037": {
+   "lat": 25.23,
+   "lon": -80.41,
+   "pointsUrl": "https://api.weather.gov/points/25.23,-80.41",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/KEY/113,83/forecast",
+   "forecastStatus": 404,
+   "place": "North Key Largo, FL",
+   "timeZone": "America/New_York"
+  },
+  "33070": {
+   "lat": 25.01,
+   "lon": -80.53,
+   "pointsUrl": "https://api.weather.gov/points/25.01,-80.53",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/KEY/109,73/forecast",
+   "forecastStatus": 200,
+   "place": "Tavernier, FL",
+   "timeZone": "America/New_York"
+  },
+  "23219": {
+   "lat": 37.54,
+   "lon": -77.43,
+   "pointsUrl": "https://api.weather.gov/points/37.54,-77.43",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/AKQ/46,77/forecast",
+   "forecastStatus": 200,
+   "place": "Richmond, VA",
+   "timeZone": "America/New_York"
+  },
+  "60601": {
+   "lat": 41.89,
+   "lon": -87.62,
+   "pointsUrl": "https://api.weather.gov/points/41.89,-87.62",
+   "pointsStatus": 200,
+   "forecastUrl": "https://api.weather.gov/gridpoints/LOT/76,74/forecast",
+   "forecastStatus": 200,
+   "place": "Chicago, IL",
+   "timeZone": "America/Chicago"
+  }
+ }
+}
